@@ -1,3 +1,65 @@
+/*
+ * ============================================================================
+ *  Program     : BowlingGame.java
+ *  Title       : Bowling Game Score Calculator
+ *  Team Members:
+ *      1. Ahmad Syahmi Bin Jamaludin
+ *      2. Adam Luqman Bin Hasmawi
+ *      3. Ahmad Ifwat Haziq Bin Mohd Zabidin
+ *      4. Adam Mukhriez Shah Bin Shah Rizailli
+ *      5. Muhammad Zulhifdzan Bin Abdul Razak
+ *  Date        : 5 December 2026
+ *  Version     : 1.0
+ * ============================================================================
+ *
+ *  DESCRIPTION
+ *  A console program that keeps score for a ten-pin bowling game with 1 to 6
+ *  players. Players enter their names, then take turns entering each throw.
+ *  After every turn a bowling-alley style scoresheet and a ranked live
+ *  scoreboard are shown. When all 10 frames are done, the final results and
+ *  the winner (or a tie) are announced.
+ *
+ *  INPUT FORMAT (one throw per line)
+ *    0-9  : number of pins knocked down
+ *    X    : strike (all 10 pins on the first throw of a frame)
+ *    /    : spare  (the remaining pins on the second throw of a frame)
+ *
+ *  SCORING RULES
+ *    - Open frame : pins knocked down in the two throws
+ *    - Spare      : 10 + pins from the next 1 throw
+ *    - Strike     : 10 + pins from the next 2 throws
+ *    - Frame 10   : a strike or spare earns bonus throw(s) in the same frame
+ *    - Maximum score is 300 (12 strikes in a row)
+ *
+ *  DATA STRUCTURE
+ *    frames[player][frame][throw] (char)
+ *      player : 0 to (number of players - 1)
+ *      frame  : 0 to 9
+ *      throw  : 0 to 2 (the third throw is only used in frame 10)
+ *    Each throw is '0'-'9', 'X', '/' or ' ' (not thrown yet).
+ *
+ *  PROGRAM FLOW (modules)
+ *    main()
+ *     └─ mainMenu()                  show title banner
+ *         └─ inputPlayer()           read player count and names
+ *             ├─ inputFrames()       read every throw, show live scores
+ *             │   ├─ readThrow()           validate one throw
+ *             │   └─ displayLiveScores()   score sheet + ranking table
+ *             ├─ calculateScores()   final score of each player
+ *             └─ displayFinalResults()     final sheet, ranking, winner
+ *
+ *  EXCEPTION HANDLING
+ *    - NumberFormatException  : non-numeric player count is asked again
+ *    - NoSuchElementException : input ends early (Ctrl+D / Ctrl+Z), the game
+ *                               stops cleanly instead of crashing
+ *    - IllegalArgumentException : thrown if an invalid throw character ever
+ *                               reaches the scoring code (defensive check)
+ *
+ *  REQUIREMENTS
+ *    Java 11 or newer (uses String.repeat)
+ * ============================================================================
+ */
+
 import java.util.Scanner;
 import java.util.NoSuchElementException;
 
@@ -15,6 +77,12 @@ public class BowlingGame {
     static final int LIVE_TABLE_WIDTH = 47;    // width of the live scoreboard header
     static final int FINAL_TABLE_WIDTH = 30;   // width of the final results header
 
+    /**
+     * Program entry point. Starts the game and makes sure the Scanner is
+     * always closed, even if the input ends before the game is finished.
+     *
+     * @param args command-line arguments (not used)
+     */
     public static void main(String[] args) {
         try {
             mainMenu();
@@ -25,7 +93,10 @@ public class BowlingGame {
         }
     }
 
-    // Main menu (void & no parameter)
+    /**
+     * Main menu. Prints the title banner and welcome message, then starts
+     * player setup.
+     */
     public static void mainMenu() {
         System.out.println("       ____                ______  ___ __     \r\n" + //
                 "      / __ )____ _      __/ / __ )/ (_) /_____\r\n" + //
@@ -38,7 +109,13 @@ public class BowlingGame {
         inputPlayer(); // call inputPlayer() in mainMenu()
     }
 
-    // Input how many players (1 to 6) and their names, then run the game
+    /**
+     * Reads the number of players (1 to 6) and each player's name, then runs
+     * the game from start to finish: input frames, calculate scores, show
+     * final results.
+     * An empty name becomes "Player N"; names longer than NAME_WIDTH are cut
+     * so the tables stay aligned.
+     */
     public static void inputPlayer() {
         int totalPlayer = 0;
 
@@ -74,9 +151,16 @@ public class BowlingGame {
         displayFinalResults(frames, finalScores, playerNames); // show the final ranking and winner
     }
 
-    // Input every throw of the 10 frames for every player
-    // Returns frames[player][frame][throw]
-    // Each throw is '0'-'9', '/' (spare), 'X' (strike) or ' ' (no throw)
+    /**
+     * Reads every throw of all 10 frames for every player. Players take turns
+     * frame by frame, and the live scoreboard is shown after each turn.
+     * Frames 1-9 end after a strike or two throws; frame 10 gives bonus
+     * throw(s) after a strike or spare.
+     *
+     * @param totalPlayer number of players
+     * @param playerNames name of each player
+     * @return frames[player][frame][throw], each throw '0'-'9', 'X', '/' or ' '
+     */
     public static char[][][] inputFrames(int totalPlayer, String[] playerNames) {
         char[][][] frames = new char[totalPlayer][10][3];
         initializeFrames(frames);
@@ -123,7 +207,12 @@ public class BowlingGame {
         return frames;
     }
 
-    // Fill every throw with a blank value so live scoring can safely ignore future frames.
+    /**
+     * Fills every throw with a blank (' ') so live scoring can tell which
+     * throws have not been entered yet.
+     *
+     * @param frames the frames array to initialise
+     */
     public static void initializeFrames(char[][][] frames) {
         for (int p = 0; p < frames.length; p++) {
             for (int f = 0; f < 10; f++) {
@@ -134,10 +223,17 @@ public class BowlingGame {
         }
     }
 
-    // Read ONE valid throw (keeps asking until the input is valid)
-    // allowStrike : 'X' is allowed
-    // allowSpare  : '/' is allowed
-    // maxPins     : biggest digit allowed (0 - maxPins)
+    /**
+     * Reads ONE valid throw from the user, asking again until the input is
+     * valid. The prompt shows which inputs are allowed for this throw.
+     *
+     * @param frame       frame number shown in the prompt (1-10)
+     * @param throwNo     throw number shown in the prompt (1-3)
+     * @param allowStrike true if 'X' is allowed
+     * @param allowSpare  true if '/' is allowed
+     * @param maxPins     biggest digit allowed (0 to maxPins)
+     * @return the throw as '0'-'9', 'X' or '/'
+     */
     public static char readThrow(int frame, int throwNo, boolean allowStrike, boolean allowSpare, int maxPins) {
         String options;
         if (maxPins == 0) {
@@ -172,9 +268,14 @@ public class BowlingGame {
         }
     }
 
-    // Calculate and return the final score for each player.
-    // After all 10 frames every bonus is known, so the live scoring
-    // method gives the final score too (no need for a second copy of the rules).
+    /**
+     * Calculates the final score of each player. After all 10 frames every
+     * bonus is known, so the live scoring method gives the final score too
+     * (no need for a second copy of the scoring rules).
+     *
+     * @param frames all throws of all players
+     * @return final score of each player, in player order
+     */
     public static int[] calculateScores(char[][][] frames) {
         int[] finalScores = new int[frames.length];
         for (int p = 0; p < frames.length; p++) {
@@ -183,7 +284,16 @@ public class BowlingGame {
         return finalScores;
     }
 
-    // Display a ranked live scoreboard after each player completes a frame.
+    /**
+     * Displays the live scoreboard after a player completes a frame: the
+     * bowling score sheet, then a ranking table with each player's frames
+     * bowled, current score and status (leader, points behind, bonus pending).
+     *
+     * @param frames        all throws entered so far
+     * @param currentPlayer index of the player who just bowled
+     * @param currentFrame  index of the frame just bowled (0-9)
+     * @param playerNames   name of each player
+     */
     public static void displayLiveScores(char[][][] frames, int currentPlayer, int currentFrame, String[] playerNames) {
         int totalPlayers = frames.length;
         int[] scores = new int[totalPlayers];
@@ -243,7 +353,12 @@ public class BowlingGame {
         System.out.println();
     }
 
-    // Count how many frames a player has started (first throw already entered).
+    /**
+     * Counts how many frames a player has started (first throw entered).
+     *
+     * @param playerFrames one player's frames [frame][throw]
+     * @return number of frames bowled (0-10)
+     */
     public static int countFramesBowled(char[][] playerFrames) {
         int bowled = 0;
         for (int f = 0; f < 10; f++) {
@@ -254,7 +369,13 @@ public class BowlingGame {
         return bowled;
     }
 
-    // Returns {confirmed score, scored frames, has pending strike/spare bonus}.
+    /**
+     * Summarises a player's progress for the live scoreboard. Only frames
+     * whose score is final are counted in the score.
+     *
+     * @param playerFrames one player's frames [frame][throw]
+     * @return {confirmed score, scored frames, 1 if a strike/spare bonus is pending else 0}
+     */
     public static int[] calculateLiveProgress(char[][] playerFrames) {
         int[] runningTotals = calculateFrameScores(playerFrames);
         int totalScore = 0;
@@ -272,8 +393,14 @@ public class BowlingGame {
         return new int[]{totalScore, scoredFrames, pendingBonus ? 1 : 0};
     }
 
-    // Returns the running total after each frame, like the bottom row of a real scoresheet.
-    // A frame that can't be scored yet (not bowled, or bonus still pending) is -1.
+    /**
+     * Calculates the running total after each frame, like the bottom row of
+     * a real score sheet. Applies the open frame, spare and strike rules.
+     *
+     * @param playerFrames one player's frames [frame][throw]
+     * @return running total for frames 1-10; -1 for a frame that can't be
+     *         scored yet (not bowled, or bonus still pending)
+     */
     public static int[] calculateFrameScores(char[][] playerFrames) {
         int[] runningTotals = new int[10];
         for (int f = 0; f < 10; f++) {
@@ -322,9 +449,15 @@ public class BowlingGame {
         return runningTotals;
     }
 
-    // Draw a scoresheet like the screen at a bowling alley.
-    // Top row of each player: throw marks. Bottom row: running total.
-    // currentPlayer is marked with "(now)"; pass -1 to mark no one.
+    /**
+     * Draws a score sheet like the screen at a bowling alley. Each player has
+     * two rows: throw marks on top, running totals underneath. Strikes go in
+     * the right-hand box and misses are shown as '-'.
+     *
+     * @param frames        all throws entered so far
+     * @param playerNames   name of each player
+     * @param currentPlayer index of the player to mark with "(now)"; -1 for none
+     */
     public static void displayScoreSheet(char[][][] frames, String[] playerNames, int currentPlayer) {
         // Border line: +-----------------+-----+ ... +-------+
         StringBuilder border = new StringBuilder("+" + "-".repeat(NAME_WIDTH + 2));
@@ -381,7 +514,13 @@ public class BowlingGame {
         }
     }
 
-    // How a throw is written on a scoresheet: a miss (0) is "-", no throw is blank.
+    /**
+     * Converts a throw to how it is written on a score sheet:
+     * a miss ('0') becomes '-', everything else is unchanged.
+     *
+     * @param roll the throw character
+     * @return the character to display
+     */
     public static char formatMark(char roll) {
         if (roll == '0') {
             return '-';
@@ -389,14 +528,27 @@ public class BowlingGame {
         return roll;
     }
 
-    // Center text inside a cell of exactly 'width' characters.
+    /**
+     * Centers text inside a table cell, padding both sides with spaces.
+     *
+     * @param text  the text to center
+     * @param width exact width of the cell
+     * @return the text padded to exactly 'width' characters
+     */
     public static String centerCell(String text, int width) {
         int left = (width - text.length()) / 2;
         int right = width - text.length() - left;
         return " ".repeat(left) + text + " ".repeat(right);
     }
 
-    // Score of the 10th frame, or -1 if its bonus throws are not entered yet.
+    /**
+     * Calculates the score of the 10th frame, including its bonus throws.
+     *
+     * @param first  first throw
+     * @param second second throw
+     * @param third  third (bonus) throw, ' ' if not earned
+     * @return the frame score, or -1 if throws are still missing
+     */
     public static int calculateTenthFrameScore(char first, char second, char third) {
         if (first == 'X') {
             if (second == ' ' || third == ' ') {
@@ -416,8 +568,16 @@ public class BowlingGame {
         return getThrowValue(first, ' ') + getThrowValue(second, first);
     }
 
-    // Collect the pin values of the next rolls after a strike or spare.
-    // Returns how many rolls were found (may be fewer than needed if not bowled yet).
+    /**
+     * Collects the pin values of the next throws after a strike or spare,
+     * which are needed for the bonus.
+     *
+     * @param playerFrames one player's frames [frame][throw]
+     * @param startFrame   frame to start looking from
+     * @param values       array to fill with the pin values found
+     * @param needed       how many throws are needed (1 for spare, 2 for strike)
+     * @return how many throws were found (fewer than needed if not bowled yet)
+     */
     public static int collectNextRollValues(char[][] playerFrames, int startFrame, int[] values, int needed) {
         int count = 0;
         for (int f = startFrame; f < 10 && count < needed; f++) {
@@ -434,7 +594,15 @@ public class BowlingGame {
         return count;
     }
 
-    // Pin value of one throw ('/' needs the previous throw to know how many pins were left).
+    /**
+     * Converts one throw to the number of pins knocked down.
+     * A spare needs the previous throw to know how many pins were left.
+     *
+     * @param roll         the throw ('0'-'9', 'X' or '/')
+     * @param previousRoll the throw before it (used only for '/')
+     * @return pins knocked down (0-10)
+     * @throws IllegalArgumentException if roll is not a valid throw character
+     */
     public static int getThrowValue(char roll, char previousRoll) {
         if (roll == 'X') {
             return 10;
@@ -448,7 +616,15 @@ public class BowlingGame {
         throw new IllegalArgumentException("Invalid throw: '" + roll + "'");
     }
 
-    // Show the final ranking and announce the winner after all 10 frames.
+    /**
+     * Shows the final results after all 10 frames: the full score sheet, the
+     * final ranking, and the winner. If players share the top score, a tie
+     * is announced with all their names.
+     *
+     * @param frames      all throws of all players
+     * @param finalScores final score of each player
+     * @param playerNames name of each player
+     */
     public static void displayFinalResults(char[][][] frames, int[] finalScores, String[] playerNames) {
         int totalPlayers = finalScores.length;
 
@@ -506,7 +682,13 @@ public class BowlingGame {
         }
     }
 
-    // Center text within a given width by adding spaces on the left.
+    /**
+     * Centers a title within a given width by adding spaces on the left.
+     *
+     * @param text  the text to center
+     * @param width total width to center within
+     * @return the text with left padding (no padding if text is wider)
+     */
     public static String centerText(String text, int width) {
         int padding = (width - text.length()) / 2;
         if (padding < 0) {
