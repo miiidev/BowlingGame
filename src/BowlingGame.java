@@ -1,4 +1,5 @@
 import java.util.Scanner;
+import java.util.NoSuchElementException;
 
 public class BowlingGame {
     // One shared Scanner for the whole program (closing it in a method would also close System.in)
@@ -15,8 +16,13 @@ public class BowlingGame {
     static final int FINAL_TABLE_WIDTH = 30;   // width of the final results header
 
     public static void main(String[] args) {
-        mainMenu();
-        input.close();
+        try {
+            mainMenu();
+        } catch (NoSuchElementException e) {
+            System.out.println("\nInput ended. Game stopped.");
+        } finally {
+            input.close();   // runs whether the game finished or not
+        }
     }
 
     // Main menu (void & no parameter)
@@ -38,12 +44,11 @@ public class BowlingGame {
 
         while (totalPlayer < 1 || totalPlayer > 6) {
             System.out.print("Total player (max 6): ");
-            if (input.hasNextInt()) {
-                totalPlayer = input.nextInt();
-            } else {
-                input.next(); // throw away the invalid text
+            try {
+                totalPlayer = Integer.parseInt(input.nextLine().trim());
+            } catch (NumberFormatException e) {
+                totalPlayer = 0;   // not a number, so the loop asks again
             }
-            input.nextLine(); // clear the rest of the line
 
             if (totalPlayer < 1 || totalPlayer > 6) {
                 System.out.println("Please enter a number from 1 to 6.");
@@ -267,7 +272,7 @@ public class BowlingGame {
         return new int[]{totalScore, scoredFrames, pendingBonus ? 1 : 0};
     }
 
-    // Returns the running total after each frame, like the bottom row of a real score sheet.
+    // Returns the running total after each frame, like the bottom row of a real scoresheet.
     // A frame that can't be scored yet (not bowled, or bonus still pending) is -1.
     public static int[] calculateFrameScores(char[][] playerFrames) {
         int[] runningTotals = new int[10];
@@ -317,7 +322,7 @@ public class BowlingGame {
         return runningTotals;
     }
 
-    // Draw a score sheet like the screen at a bowling alley.
+    // Draw a scoresheet like the screen at a bowling alley.
     // Top row of each player: throw marks. Bottom row: running total.
     // currentPlayer is marked with "(now)"; pass -1 to mark no one.
     public static void displayScoreSheet(char[][][] frames, String[] playerNames, int currentPlayer) {
@@ -376,7 +381,7 @@ public class BowlingGame {
         }
     }
 
-    // How a throw is written on a score sheet: a miss (0) is "-", no throw is blank.
+    // How a throw is written on a scoresheet: a miss (0) is "-", no throw is blank.
     public static char formatMark(char roll) {
         if (roll == '0') {
             return '-';
@@ -437,7 +442,10 @@ public class BowlingGame {
         if (roll == '/') {
             return 10 - getThrowValue(previousRoll, ' ');
         }
-        return roll - '0';
+        if (roll >= '0' && roll <= '9') {
+            return roll - '0';
+        }
+        throw new IllegalArgumentException("Invalid throw: '" + roll + "'");
     }
 
     // Show the final ranking and announce the winner after all 10 frames.
